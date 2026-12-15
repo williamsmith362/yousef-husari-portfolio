@@ -1,5 +1,5 @@
 import { descriptions } from './captions.mjs';
-import { mountGallery } from './gallery.mjs?v=momentum-images-1';
+import { mountGallery } from './viewer.mjs';
 import { orderCatalogProjects } from './catalog-order.mjs?v=grouped-trousers-1';
 import { EMPTY_IMAGE } from './photos.mjs?v=momentum-images-1';
 import { createImageQueue, replaceDecodedImage } from './image-loading.mjs?v=momentum-images-1';
@@ -27,7 +27,12 @@ let pendingMeasure=false;
 let gallery=null;
 function getGallery() {
   if(!gallery) {
-    gallery=mountGallery({pieces,onOpen(){viewerOpen=true;coverQueue.pause();},onClose(){viewerOpen=false;coverQueue.resume();if(pendingMeasure){pendingMeasure=false;measure();}}});
+    gallery=mountGallery({pieces,sequence:orderCatalogProjects(pieces).map(p=>pieces.indexOf(p)),onOpen(){viewerOpen=true;coverQueue.pause();},onClose(){viewerOpen=false;coverQueue.resume();
+    for(const tile of covers){
+      const rect=tile.getBoundingClientRect();
+      if(rect.bottom>-250 && rect.top<innerHeight+250)requestCover(tile);
+    }
+    if(pendingMeasure){pendingMeasure=false;measure();}}});
   }
   return gallery;
 }
@@ -52,4 +57,9 @@ function measure() {
 }
 addEventListener('resize',()=>{if(innerWidth!==width){cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);}});
 measure();document.fonts.ready.then(measure);
+
+
+const requested=new URL(location.href).searchParams.get('piece');
+const first=pieces.findIndex(p=>p.id===requested);
+if(first>=0)getGallery().open(first,Number(new URL(location.href).searchParams.get('photo'))-1);
 

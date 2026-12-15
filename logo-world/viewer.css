@@ -1,0 +1,163 @@
+/* Garment viewer */
+#look {
+  --gutter: clamp(20px, 3.7vw, 66px);
+  --sub: #aaa9a6;
+  --edge: #eeeee92e;
+  --base:#141414;
+  width:100%;
+  max-width:none;
+  height:100vh;
+  height:100dvh;
+  margin:0;
+  padding:0 var(--gutter) max(12px,env(safe-area-inset-bottom));
+  border:0;
+  background:var(--base);
+  color:var(--ink);
+  overflow:hidden;
+  overscroll-behavior:contain;
+  user-select:none;
+  -webkit-user-select:none;
+}
+[data-theme=parchment] #look{--sub:#615f5d;--edge:#1e1d1b2e;--base:#fbfaf8}
+#look::backdrop{background:var(--paper)}
+#look[open]{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:clamp(62px,10dvh,100px) minmax(0,1fr) auto clamp(70px,12dvh,118px);
+  justify-items:center;
+}
+#look header,#look footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  z-index:1;
+}
+#look button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  min-height:44px;
+  min-width:44px;
+  font:13px var(--font);
+  letter-spacing:.025em;
+  color:var(--sub);
+  transition:color .2s;
+}
+#look button:hover,#look button:focus-visible,#look .close,#look .home{color:var(--ink)}
+#look button:disabled{visibility:hidden}
+#look .home{font:clamp(22px,2.05vw,34px)/1.1 'Playfair Display',serif;letter-spacing:-.04em}
+#look .close{margin-right:-11px}
+#look svg {fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#look .stage{
+  width:100%;
+  height:100%;
+  min-height:0;
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  place-items:center;
+  touch-action:pinch-zoom;
+  perspective:1150px;
+  isolation:isolate;
+  -webkit-touch-callout:none;
+}
+#look .subject{
+  grid-area:1/1;
+  position:relative;
+  cursor:grab;
+  outline:none;
+  will-change:transform;
+  color:var(--ink);
+  padding:0;
+}
+#look .subject:focus-visible{outline:1px solid var(--sub);outline-offset:12px}
+#look .subject:active{cursor:grabbing}
+#look .subject img,#look .subject canvas,#look .foil{
+  position:absolute;
+  pointer-events:none;
+  display:block;
+  max-width:none;
+  -webkit-user-drag:none;
+}
+#look .subject canvas{inset:-16%;width:132%;height:132%}
+#look .subject.gpu img{opacity:0}
+#look .subject:not(.gpu) canvas{display:none}
+#look .subject.plain img{filter:none}
+#look .subject.fallback img{filter:drop-shadow(0 0 10px #ffffff32)}
+#look .foil{
+  inset:0;
+  mask:var(--cutout) var(--pos) / var(--size) no-repeat;
+  -webkit-mask:var(--cutout) var(--pos) / var(--size) no-repeat;
+  background:linear-gradient(116deg,transparent 31%,#ffffff0c 40%,#ffffff1a 44%,#ffffff3d 48%,#ffffff20 51%,#ffffff0c 55%,transparent 63%);
+  background-size:380% 100%;
+  mix-blend-mode:screen;
+}
+#look .subject:not(.fallback) .foil{display:none}
+#look .metadata{text-align:center;max-width:min(640px,94%);z-index:1;align-self:center}
+#look h2{font:400 clamp(23px,2.1vw,32px)/1.2 'Playfair Display',serif;letter-spacing:-.025em;margin:0}
+#look p{font:13px/1.5 var(--font);color:var(--sub);margin:9px auto 0;text-wrap:balance}
+#look p:empty{display:none}
+#look .note{
+  grid-area:1/1;
+  align-self:end;
+  margin-bottom:clamp(8px,3.7dvh,40px);
+  font-size:11px;
+  color:var(--sub);
+  opacity:0;
+  pointer-events:none;
+  letter-spacing:.045em
+}
+#look .note.visible{opacity:1}
+#look footer{display:grid;grid-template-columns:1fr auto 1fr;align-content:center}
+#look .effect{justify-self:start;gap:8px}
+#look .effect[aria-pressed=true] svg{color:var(--ink);fill:currentColor;stroke-width:.65}
+#look .effect[aria-pressed=false] svg{fill:none}
+#look .pages{display:flex;align-items:center;gap:10px}
+#look .pages button{color:var(--ink)}
+#look .pages button svg{transition:transform .24s}
+#look .pages button:first-child:hover svg{transform:translateX(-3px)}
+#look .pages button:last-child:hover svg{transform:translateX(3px)}
+#look .number{font:12px var(--font);letter-spacing:.075em;font-variant-numeric:tabular-nums;min-width:60px;text-align:center}
+#look .number span{margin:0 5px;color:var(--sub)}
+#look .status{position:absolute;top:50%;color:var(--sub);font-size:12px}
+#look .status[hidden],#look .subject[hidden]{display:none}
+@media(max-width:650px){
+  #look .pages{gap:0}
+  #look .number{min-width:53px;font-size:11px}
+  #look .number span{margin:0 3px}
+  #look .effect{gap:5px;font-size:12px}
+  #look .metadata{max-width:340px;width:100%}
+  #look p{font-size:12px}
+  #look .note{margin-bottom:5dvh}
+}
+@media(max-height:550px){
+  #look[open]{grid-template-rows:46px minmax(0,1fr) auto 45px}
+  #look{padding-bottom:3px}
+  #look .note{display:none}
+  #look .home,#look h2{font-size:19px}
+  #look p{font-size:11px;margin-top:3px}
+}
+#look .note{transition:opacity .45s;white-space:pre}
+#look .subject{min-width:0;min-height:0}
+#look .subject.plain{cursor:pointer}
+#look .status{cursor:pointer}
+#look .stage{overscroll-behavior-x:contain}
+@media(prefers-reduced-motion:reduce){#look *{transition:none!important}}
+/* Keep the untouched photograph visible under the independent lighting pass. */
+#look .subject{isolation:isolate}
+#look .subject.gpu img{opacity:1}
+#look .subject.gpu canvas{mix-blend-mode:screen}
+#look .subject img{height:auto;object-fit:contain}
+#look .subject .spill{
+  z-index:0;pointer-events:none;
+  filter:grayscale(1);
+  -webkit-mask-image:radial-gradient(ellipse 35% 38% at 3% 64%,#000 15%,#000c 50%,transparent);
+  mask-image:radial-gradient(ellipse 35% 38% at 3% 64%,#000 15%,#000c 50%,transparent)
+}
+#look .subject canvas,#look .subject .foil{z-index:1}
+img[src*="/teddy-jacket-"]{filter:saturate(.64)}
+#look .subject.plain img[src*="/teddy-jacket-"]{filter:saturate(.64)}
+#look .subject img.spill{filter:grayscale(1)!important}

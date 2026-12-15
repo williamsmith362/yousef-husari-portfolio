@@ -1,5 +1,6 @@
 import { photoFrame, EMPTY_IMAGE } from './photos.mjs?v=momentum-images-1';
-import { mountGallery } from './gallery.mjs?v=momentum-images-1';
+import { mountGallery } from './viewer.mjs';
+import {orderCatalogProjects} from './catalog-order.mjs';
 import { createLivingLogo } from './living-logo.mjs?v=locked-board-1';
 import { BOARD_HEADER_AREA, boardHeaderPose } from './board-header.mjs?v=raised-header-2';
 import { homePresence, homeAnchor, screenBox, inViewport } from './world-presence.mjs';
@@ -12,7 +13,7 @@ const view = document.querySelector('.world-viewport');
 const plane = document.querySelector('.world-plane');
 const measurement = document.querySelector('.world-measurement');
 const header = document.querySelector('.world-header');
-const dialog = document.querySelector('.world-gallery');
+let dialog = document.querySelector('.world-gallery');
 const announcement = document.getElementById('world-announcement');
 const dragHint = document.querySelector('.world-drag-hint');
 const controls = document.querySelector('.world-controls');
@@ -728,7 +729,7 @@ addEventListener('keydown', event => {
 
 let gallery = null;
 function getGallery() {
-  if (!gallery) gallery = mountGallery({ pieces, onOpen() {
+  if (!gallery) gallery = mountGallery({ pieces, sequence:orderCatalogProjects(pieces).map(p=>pieces.indexOf(p)), onOpen() {dialog=document.getElementById('look');
   stopCamera(); living.clear(true);
   previewQueue.pause(); detailQueue.pause(); detailQueue.clear();
 }, onClose() {
@@ -751,6 +752,7 @@ document.fonts.ready.then(() => {
   // Keep the camera framing stable if the webfont finishes during a reveal.
   if (overviewReady) measure();
 });
+
 
 
 
