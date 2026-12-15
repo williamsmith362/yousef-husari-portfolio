@@ -88,9 +88,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.hidden) return;
     const target = document.querySelector('dialog#look[open]') || document.body;
     if (cloth.parentNode !== target) target.prepend(cloth);
-    const scale = 310 / Math.max(innerWidth,innerHeight,1);
-    cloth.width = Math.max(1,Math.round(innerWidth*scale));
-    cloth.height = Math.max(1,Math.round(innerHeight*scale));
+    const {width, height} = cloth.getBoundingClientRect();
+    const scale = (matchMedia('(pointer:coarse)').matches ? 250 : 310) / Math.max(width,height,1);
+    if (pixels && cloth.width === Math.round(width*scale) && cloth.height === Math.round(height*scale)) {
+      draw();
+      if (!reduced.matches) frame = requestAnimationFrame(tick);
+      return;
+    }
+    cloth.width = Math.max(1,Math.round(width*scale));
+    cloth.height = Math.max(1,Math.round(height*scale));
     pixels = context.createImageData(cloth.width,cloth.height);
     draw();
     if (!reduced.matches) frame = requestAnimationFrame(tick);
@@ -99,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     attributes:true, subtree:true, attributeFilter:['open','data-theme']
   });
   window.addEventListener('resize',refresh);
+  window.addEventListener('pageshow',refresh);
   document.addEventListener('visibilitychange',refresh);
   reduced.addEventListener('change',refresh);
   refresh();
