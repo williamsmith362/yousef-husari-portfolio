@@ -97,34 +97,15 @@ dialog, dialog::backdrop, .world-gallery, .world-gallery::backdrop { background:
   .portfolio-theme-toggle { transition: none; }
 }
 
-/* Soft light on a seamless studio backdrop. */
-:root {
-  --studio-base: #ebe8e3;
-  --studio-light: rgba(255,255,255,.91);
-}
-:root[data-theme="midnight"] {
-  --studio-base: #272829;
-  --studio-light: rgba(202,202,200,.32);
-}
+
 body:has(.photo-portfolio, .world-viewport), dialog#look[open] {
   isolation: isolate;
-  background: var(--studio-base);
 }
-body:has(.photo-portfolio, .world-viewport)::before, dialog#look[open]::before {
-  content: "";
+.fabric-backdrop {
   position: fixed;
-  inset: -9%;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: -1;
-  background:
-    radial-gradient(ellipse at 57% 42%, var(--studio-light), transparent 62%),
-    linear-gradient(118deg, transparent 9%, var(--studio-light) 41%, transparent 72%);
-  animation: studio-drift 22s ease-in-out infinite alternate;
-}
-@keyframes studio-drift {
-  from { transform: translate3d(-4%, -1%, 0); }
-  to { transform: translate3d(4%, 2%, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  body:has(.photo-portfolio, .world-viewport)::before, dialog#look[open]::before { animation: none; }
+  pointer-events: none;
 }
