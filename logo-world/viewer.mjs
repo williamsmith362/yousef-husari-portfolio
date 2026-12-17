@@ -1,6 +1,6 @@
 import { descriptions } from './captions.mjs';
 import { loadDecodedImage } from './image-loading.mjs';
-import { makeFoil } from './foil.mjs';
+import { makeFoil } from './foil.mjs?v=swipe-light-3';
 
 const pad=n=>String(n).padStart(2,'0');
 const clamp=(n,min=-1,max=1)=>Math.max(min,Math.min(max,n));
@@ -50,12 +50,13 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
   document.body.append(box);
   const q=selector=>box.querySelector(selector);
   const stage=q('.stage'),track=q('.track'),subject=q('button.subject'),effect=q('.effect'),status=q('.status'),note=q('.note');
-  const foil=makeFoil(subject);
+  let foil=makeFoil(subject);
   const cache=new Map();
   const sides=[...track.querySelectorAll('.neighbor .subject')].map((el,i)=>({
-    el,direction:i?1:-1,item:null,image:null
+    el,foil:makeFoil(el),direction:i?1:-1,item:null,image:null,boost:false
   }));
   const sideFor=direction=>sides[direction>0?1:0];
+  const warmOrder=[sideFor(1),sideFor(-1)];
   let position=0,glide=null,sliding=0,queued=0,flipping=false,captionFade,landed=0;
   function neighbor(direction){
     const target=index+direction;
@@ -88,11 +89,15 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
     el.style.width=width+'px';
     el.style.height=width/ratio+'px';
     if(el===subject){w=width;h=width/ratio}
+    return {width,height:width/ratio};
   }
   function size(){
     if(!shown||!box.open)return;
     layout(subject,shown,photo);
-    for(const s of sides)if(s.image)layout(s.el,s.item,s.image);
+    for(const side of sides)if(side.image){
+      side.dimensions=layout(side.el,side.item,side.image);
+      if(glowEnabled)drawSide(side);
+    }
     if(glowEnabled){
       foil.size(w,h);
       paint(performance.now(),true);
@@ -111,19 +116,22 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
       spill.alt='';spill.className='spill';spill.setAttribute('aria-hidden','true');
       image.after(spill);
     }
-    layout(el,item,image);
+    return layout(el,item,image);
   }
   function fillSide(side,item,image){
     if(side.image&&side.item===item)return;
     side.item=item;
     side.image=image.parentNode?image.cloneNode():image;
-    putPhoto(side.el,item,side.image);
+    side.dimensions=putPhoto(side.el,item,side.image);
+    prepareSide(side);
   }
   function prepareNeighbors(){
     // Decode ahead so the next image can enter while the finger is still down.
     for(const side of sides){
       const [n,i]=neighbor(side.direction),item=pieces[n].images[i];
-      side.el.replaceChildren();
+      side.el.querySelectorAll('img').forEach(img=>img.remove());
+      side.foil.hide();
+      side.boost=boostFor(n);
       side.image=null;side.item=item;
       getImage(item,2).then(img=>{
         if(box.open&&side.item===item)fillSide(side,item,img);
@@ -134,17 +142,11 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
   }
   const resize=new ResizeObserver(size);
   resize.observe(stage);
-  function paint(now,force=false){
-    if(!glowEnabled||!shown||!box.open||document.hidden||sliding||glide||down?.drag)return;
-    const t=Math.max(0,(now-origin)/1000);
-    const dt=Math.min(.07,(now-last)/1000);
-    if(!force && dt<(active||amount>.02||t<2 ? .014:.032))return;
-    last=now;
-    if(active&&!down&&now-lastMove>1600)active=false;
-    const ease=1-Math.exp(-dt*(active?11:5.5));
-    amount+=((active?1:0)-amount)*ease;
-    x+=((active?tx:0)-x)*ease;
-    y+=((active?ty:0)-y)*ease;
+  // Begin with the reflection already on the garment. The offscreen preview
+  // and the first centered frame use the same lighting and the same canvas.
+  const entryTime=.56;
+  const boostFor=n=>/black|charcoal|croc backpack|indigo|raw denim/i.test(pieces[n].name);
+  function light(layer,t,x=0,y=0,amount=0){
     const enter=Math.max(0,1-t/1.85);
     const orbit=t*.73;
     const free=1-amount;
@@ -157,27 +159,81 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
     const sweep=idle*free+.55*x+.24*y;
     const strength=clamp(amount+enter,0,1);
     const lift=-2.8*Math.sin(t*1.32)*free;
+    layer.draw(ax,ay,lx,ly,sweep,strength,t);
+    return {ax,ay,lift};
+  }
+  function drawSide(side){
+    const {width,height}=side.dimensions;
+    side.foil.size(width,height);
+    light(side.foil,entryTime);
+  }
+  function prepareSide(side){
+    if(!side.image)return;
+    side.foil.load(side.image,side.item.bounds,glowEnabled,side.boost);
+    if(glowEnabled)drawSide(side);
+  }
+  function rotateLights(direction){
+    const incoming=sideFor(direction),back=sideFor(-direction);
+    // Keep the outgoing texture ready for a reversal. Recycle the far side.
+    [foil,back.foil,incoming.foil]=[incoming.foil,foil,back.foil];
+    foil.attach(subject);
+    back.foil.attach(back.el);
+    incoming.foil.attach(incoming.el);
+  }
+  let warming=false;
+  function busy(){return sliding||glide||down||flipping}
+  function warmNext(){
+    if(warming||busy()||(!foil.pending&&!warmOrder.some(s=>s.foil.pending)))return;
+    warming=true;
+    const upload=()=>{
+      warming=false;
+      if(!box.open||document.hidden||!glowEnabled||!shown||busy())return;
+      // Only one texture per idle period, and never upload inside a swipe.
+      if(foil.pending){
+        foil.warm();
+        paint(performance.now(),true);
+      }else{
+        const side=warmOrder.find(s=>s.image&&s.foil.pending);
+        if(side){side.foil.warm();drawSide(side)}
+      }
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(upload,{timeout:120});
+    else setTimeout(upload,0);
+  }
+  function paint(now,force=false){
+    if(!glowEnabled||!shown||!box.open||document.hidden||sliding||glide||down?.drag)return;
+    const t=Math.max(0,(now-origin)/1000);
+    const dt=Math.min(.07,(now-last)/1000);
+    if(!force && dt<(active||amount>.02||t<2 ? .014:.032))return;
+    last=now;
+    if(active&&!down&&now-lastMove>1600)active=false;
+    const ease=1-Math.exp(-dt*(active?11:5.5));
+    amount+=((active?1:0)-amount)*ease;
+    x+=((active?tx:0)-x)*ease;
+    y+=((active?ty:0)-y)*ease;
+    const {ax,ay,lift}=light(foil,t,x,y,amount);
     const ramp=clamp((now-landed)/260,0,1);
     subject.style.transform='translateY('+lift*ramp+'px) rotateX('+(-ay*7*ramp)+'deg) rotateY('+(ax*9*ramp)+'deg) rotateZ('+(ax*1.4*ramp)+'deg) scale('+(1+amount*.012)+')';
-    foil.draw(ax,ay,lx,ly,sweep,strength,t);
   }
   function run(now){
     frame=0;
     if(!glowEnabled||!box.open||!shown||document.hidden)return;
     paint(now);
+    warmNext();
     frame=requestAnimationFrame(run);
   }
   function startMotion(afterSlide=false){
     cancelAnimationFrame(frame);
-    origin=performance.now();last=origin;landed=afterSlide?origin:-1000;
+    const now=performance.now();
+    origin=now-(afterSlide?entryTime*1000:0);last=now;landed=afterSlide?now:-1000;
     x=y=amount=0;
     subject.style.transform='';
     effect.setAttribute('aria-pressed',String(glowEnabled));
     if(!shown)return;
     if(glowEnabled)foil.size(w,h);
-    foil.load(photo,shown.bounds,glowEnabled,/black|charcoal|croc backpack|indigo|raw denim/i.test(pieces[id].name));
+    foil.load(photo,shown.bounds,glowEnabled,boostFor(id));
     if(glowEnabled){
-      paint(origin,true);
+      paint(now,true);
       frame=requestAnimationFrame(run);
     }
   }
@@ -262,6 +318,7 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
       await settle(-direction,speed);
       if(!valid())return;
       incoming=side.image;
+      rotateLights(direction);
     }else if(flip&&!reduce.matches){
       const end='rotateY('+(-90*direction)+'deg) scale(.95)';
       anim=subject.animate([{transform:subject.style.transform||'none'},{transform:end}],
@@ -330,12 +387,17 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
   }
   q('.prev').onclick=()=>step(-1);
   q('.next').onclick=()=>step(1);
-  effect.onclick=()=>{glowEnabled=!glowEnabled;startMotion();if(shown)hint()};
+  function toggleGlow(value){
+    glowEnabled=value;
+    startMotion();
+    for(const side of sides)prepareSide(side);
+  }
+  effect.onclick=()=>{toggleGlow(!glowEnabled);if(shown)hint()};
   reduce.addEventListener('change',e=>{
     if(e.matches){
       glowEnabled=false;
       anim?.cancel();captionFade?.cancel();glide?.finish();
-      if(box.open)startMotion();
+      if(box.open)toggleGlow(false);
     }
   });
   q('.home').onclick=q('.close').onclick=()=>box.close();
@@ -343,7 +405,12 @@ export function mountGallery({pieces,sequence,onOpen,onClose}){
     ++revision;clearTimeout(loadingTimer);clearTimeout(hintTimer);
     anim?.cancel();captionFade?.cancel();stopGlide();place(0);cancelAnimationFrame(frame);
     sliding=queued=0;flipping=false;
-    for(const side of sides){side.item=side.image=null;side.el.replaceChildren()}
+    foil.hide();
+    for(const side of sides){
+      side.foil.hide();
+      side.item=side.image=null;
+      side.el.querySelectorAll('img').forEach(img=>img.remove());
+    }
     shown=null;subject.hidden=true;down=null;active=false;
     document.documentElement.style.overflow='';
     if(new URL(location.href).searchParams.has('piece')){

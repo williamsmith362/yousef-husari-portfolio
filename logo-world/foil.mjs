@@ -78,6 +78,9 @@ void main(){
   pixel=vec4(glow);
 }`;
 
+// The three reusable lighting layers share one scratch surface for uploads.
+const source=document.createElement('canvas');
+const ctx=source.getContext('2d');
 function renderer(canvas){
   const gl=canvas.getContext('webgl2',{alpha:true, antialias:false, depth:false, stencil:false, premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
@@ -100,14 +103,13 @@ function renderer(canvas){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  const source=document.createElement('canvas');
-  const ctx=source.getContext('2d');
   return {
     upload(image,b,dark,boost){
       // The CDN may deliver a smaller copy than the catalog's source file.
       const sx=image.naturalWidth/b.sourceWidth;
       const sy=image.naturalHeight/b.sourceHeight;
-      const size=Math.min(1,sx,sy,2048/Math.max(b.width,b.height));
+      const limit=innerWidth<=700?1024:1536;
+      const size=Math.min(1,sx,sy,limit/Math.max(b.width,b.height));
       source.width=Math.round(b.width*size*1.32);
       source.height=Math.round(b.height*size*1.32);
       ctx.save();
@@ -144,7 +146,7 @@ export function makeFoil(subject){
   sheen.className='foil';
   sheen.setAttribute('aria-hidden','true');
   subject.append(canvas,sheen);
-  let gpu,mode='plain';
+  let gpu,mode='plain',request=null,uploaded=null;
   function setMode(value){
     subject.classList.remove('gpu','fallback','plain');
     mode=value;
@@ -152,12 +154,27 @@ export function makeFoil(subject){
   }
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();
-    gpu=null;
+    gpu=null;uploaded=null;
     if(mode==='gpu')setMode('fallback');
   });
   canvas.addEventListener('webglcontextrestored',()=>{gpu=undefined});
   return {
+    attach(el){
+      subject=el;
+      el.append(canvas,sheen);
+      setMode(mode);
+    },
+    hide(){
+      request=null;
+      setMode('plain');
+    },
     load(image,b,enabled,boost){
+      if(!enabled){this.hide();return}
+      const dark=document.documentElement.dataset.theme==='midnight';
+      const key=image.src+'|'+dark+'|'+boost;
+      request={image,b,dark,boost,key};
+      if(gpu&&uploaded===key&&mode==='gpu')return;
+      // A lightweight, masked light is immediately available even on a cold swipe.
       const pos=(start,total,range)=> total===range?0:start/(total-range)*100;
       sheen.style.setProperty('--pos',pos(b.x,b.sourceWidth,b.width)+'% '+pos(b.y,b.sourceHeight,b.height)+'%');
       sheen.style.setProperty('--size',b.sourceWidth/b.width*100+'% '+b.sourceHeight/b.height*100+'%');
@@ -174,21 +191,29 @@ export function makeFoil(subject){
       }else{
         sheen.style.clipPath='none';sheen.style.inset='0';sheen.style.width=sheen.style.height='auto';
       }
-      if(!enabled){setMode('plain');return}
+      setMode(gpu&&uploaded===key?'gpu':'fallback');
+    },
+    get pending(){return mode==='fallback'&&gpu!==null&&request!==null},
+    warm(){
+      if(!this.pending)return;
+      const {image,b,dark,boost,key}=request;
       try{
         if(gpu===undefined)gpu=renderer(canvas);
-        if(gpu){
-          gpu.upload(image,b,document.documentElement.dataset.theme==='midnight',boost);
-          setMode('gpu');
-          return;
-        }
-      }catch(error){console.warn('Using the masked reflection.',error);gpu=null}
-      setMode('fallback');
+        if(!gpu)return;
+        gpu.upload(image,b,dark,boost);
+        uploaded=key;
+        setMode('gpu');
+      }catch(error){
+        console.warn('Using the masked reflection.',error);
+        gpu=null;uploaded=null;
+      }
     },
     size(w,h){
-      const ratio=Math.min(3,devicePixelRatio||1,1920/(Math.max(w,h)*1.32));
-      canvas.width=Math.round(w*1.32*ratio);
-      canvas.height=Math.round(h*1.32*ratio);
+      const ratio=Math.min(2,devicePixelRatio||1,1440/(Math.max(w,h)*1.32));
+      const width=Math.round(w*1.32*ratio),height=Math.round(h*1.32*ratio);
+      // Even assigning the same dimensions clears the WebGL buffer in Safari.
+      if(canvas.width!==width)canvas.width=width;
+      if(canvas.height!==height)canvas.height=height;
     },
     draw(x,y,lx,ly,sweep,strength,time){
       if(mode==='gpu')gpu.draw(x,y,lx,ly,sweep,strength,time);

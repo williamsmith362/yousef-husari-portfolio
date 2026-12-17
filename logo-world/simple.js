@@ -1,5 +1,5 @@
 import { descriptions } from './captions.mjs';
-import { mountGallery } from './viewer.mjs?v=photo-slide-2';
+import { mountGallery } from './viewer.mjs?v=swipe-light-3';
 import { orderCatalogProjects } from './catalog-order.mjs?v=grouped-trousers-1';
 import { EMPTY_IMAGE } from './photos.mjs?v=momentum-images-1';
 import { createImageQueue, replaceDecodedImage } from './image-loading.mjs?v=momentum-images-1';

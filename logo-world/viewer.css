@@ -100,7 +100,8 @@
 #look .subject.gpu img{opacity:0}
 #look .subject:not(.gpu) canvas{display:none}
 #look .subject.plain img{filter:none}
-#look .subject.fallback img{filter:drop-shadow(0 0 10px #ffffff32)}
+/* Apply the glow outside the photograph's clip path so cutouts keep their rim. */
+#look .subject.fallback{filter:drop-shadow(0 0 1.5px #ffffff68) drop-shadow(0 0 7px #ffffff26)}
 #look .foil{
   inset:0;
   mask:var(--cutout) var(--pos) / var(--size) no-repeat;
