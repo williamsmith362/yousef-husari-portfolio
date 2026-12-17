@@ -96,3 +96,60 @@ dialog, dialog::backdrop, .world-gallery, .world-gallery::backdrop { background:
   .world-scroll-hint, .gallery-count, #copy-email, #email-feedback,
   .portfolio-theme-toggle { transition: none; }
 }
+
+/* Float the cutouts independently of their stationary tap targets. */
+:root {
+  --cover-light: drop-shadow(0 0 1px #fff9) drop-shadow(0 2px 6px #45392730);
+}
+:root[data-theme="midnight"] {
+  --cover-light: drop-shadow(0 0 1.2px #fff7) drop-shadow(0 0 7px #fff3);
+}
+.photo-portfolio button.piece .product-photo,
+.world-item[data-emphasized="true"] .product-photo {
+  filter: var(--cover-light);
+}
+@keyframes garment-float {
+  0%, 100% { translate: 0 2.8px; rotate: 0 1 .16 -1.5deg; }
+  50% { translate: 0 -2.8px; rotate: 0 1 .16 1.5deg; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-portfolio .masonry-tile:nth-child(3n+2) { --phase: -1.65s; }
+  .photo-portfolio .masonry-tile:nth-child(3n) { --phase: -3.2s; }
+  .photo-portfolio .masonry-tile:nth-child(even) { --period: 5.4s; }
+  .photo-portfolio .featured-piece { --phase: -.9s; }
+  .photo-portfolio button.piece .product-photo,
+  .world-item[data-emphasized="true"] .product-photo {
+    animation: garment-float var(--period,4.8s) ease-in-out var(--phase,0s) infinite;
+  }
+  body:has(#look[open]) :is(.photo-portfolio,.world-item) .product-photo {
+    animation-play-state: paused;
+  }
+}
+
+/* Light the silhouette once at screen size as the YH settles. */
+.world-viewport {
+  --logo-light: rgba(55, 43, 30, .24);
+  filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent);
+  transition: filter .65s ease-out;
+}
+[data-theme="midnight"] .world-viewport { --logo-light: rgba(255, 255, 250, .43); }
+.world-viewport[data-illuminated] {
+  filter: drop-shadow(0 0 2px var(--logo-light)) drop-shadow(0 0 9px var(--logo-light));
+}
+.simple-header .motion-entry {
+  --play-light: rgba(55, 43, 30, .2);
+  transition: scale .16s, border-color .2s;
+}
+[data-theme="midnight"] .simple-header .motion-entry { --play-light: #ffffff54; }
+.simple-header .motion-entry svg { filter: drop-shadow(0 0 3px var(--play-light)); }
+.simple-header .motion-entry:active { scale: .96; }
+@media (prefers-reduced-motion: no-preference) {
+  .simple-header .motion-entry svg { animation: invite-play 3.2s ease-in-out 3; }
+  @keyframes invite-play {
+    0%, 55%, 100% { translate: 0; }
+    70% { translate: 2px; filter: drop-shadow(0 0 4px currentColor); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-viewport, .simple-header .motion-entry { transition: none; }
+}
