@@ -51,7 +51,8 @@
 #look .close{margin-right:-11px}
 #look svg {fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #look .stage{
-  width:100%;
+  width:calc(100% + 2 * var(--gutter));
+  overflow:hidden;
   height:100%;
   min-height:0;
   position:relative;
@@ -60,10 +61,23 @@
   grid-template-rows:minmax(0,1fr);
   place-items:center;
   touch-action:pinch-zoom;
-  perspective:1150px;
+
   isolation:isolate;
   -webkit-touch-callout:none;
 }
+/* A single transform moves the photos together. Lighting stays on the inner button. */
+#look .track,#look .neighbor{
+  grid-area:1/1;
+  width:100%;
+  height:100%;
+  display:grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items:center;
+}
+#look .track{perspective:1150px;will-change:transform}
+#look .neighbor{pointer-events:none}
+#look .neighbor:first-child{transform:translate3d(-100%,0,0)}
+#look .neighbor:last-child{transform:translate3d(100%,0,0)}
 #look .subject{
   grid-area:1/1;
   position:relative;
@@ -122,7 +136,7 @@
 #look .pages button:last-child:hover svg{transform:translateX(3px)}
 #look .number{font:12px var(--font);letter-spacing:.075em;font-variant-numeric:tabular-nums;min-width:60px;text-align:center}
 #look .number span{margin:0 5px;color:var(--sub)}
-#look .status{position:absolute;top:50%;color:var(--sub);font-size:12px}
+#look .status{position:absolute;z-index:2;bottom:6%;background:var(--base);padding:8px;color:var(--sub);font-size:12px}
 #look .status[hidden],#look .subject[hidden]{display:none}
 @media(max-width:650px){
   #look .pages{gap:0}

@@ -1,5 +1,5 @@
 import { photoFrame, EMPTY_IMAGE } from './photos.mjs?v=momentum-images-1';
-import { mountGallery } from './viewer.mjs';
+import { mountGallery } from './viewer.mjs?v=photo-slide-2';
 import {orderCatalogProjects} from './catalog-order.mjs';
 import { createLivingLogo } from './living-logo.mjs?v=locked-board-1';
 import { BOARD_HEADER_AREA, boardHeaderPose } from './board-header.mjs?v=raised-header-2';
